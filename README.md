@@ -1,3 +1,5 @@
+[![DOI](https://zenodo.org/badge/1103695172.svg)](https://doi.org/10.5281/zenodo.17708824)
+
 # A Fully Bayesian Approach to Adult Skeletal Age Estimation: Multivariate Latent Trait Modeling with Markov Chain Monte Carlo Sampling
 **Objectives:** This paper investigates the potential of Bayesian transition analysis for improving age-at-death estimation in osteological datasets, utilizing the software JAGS (Just Another Gibbs Sampler). We aim to explore the applicability of this method to different skeletal datasets including different age markers.
 
