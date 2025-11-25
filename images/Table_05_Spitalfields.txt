@@ -1,0 +1,13 @@
+full set	20% missing	40% missing	50% missing	NA
+Bias	3.18	2.51	-2.71	6.62	-16.16
+corrPearson	0.66	0.68	0.59	0.64	0.55
+corr_p	0	0	0	0	0
+Residual_age_slope	0.3	0.28	0.34	0.3	0.46
+Inaccuracy	11.68	11.22	13.13	13.58	18.79
+RMSE	14.92	14.32	16.79	16.71	22.98
+TMNLP	4.42	4.32	4.38	4.4	4.54
+CRPS	7.81	7.81	8.48	8.31	11.62
+Coverage	92.22	88.89	88.89	94.44	73.89
+HDI_Diff_median	48.42	43.06	48.36	54.74	45.74
+HDI_Diff_quant_025	27.06	23.02	22.85	37.26	14.1
+HDI_Diff_quant_975	58.97	50.29	57.92	64.26	67.29

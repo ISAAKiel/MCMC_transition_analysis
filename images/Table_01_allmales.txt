@@ -1,0 +1,9 @@
+sample 200	sample 100	sample 50	sample 25	sample 10	lower mortality
+Bias	2.96	4.62	6.98	8.03	3.59	-0.78
+corrPearson	0.75	0.69	0.75	0.82	0.59	0.71
+corr_p	0	0	0	0	0.07	0
+Residual_age_slope	0.21	0.23	0.07	-0.02	0.31	0.19
+Inaccuracy	9.88	10.75	11.56	10.83	15.29	10.43
+RMSE	13.38	15.32	14.94	14.34	19.15	14.02
+TMNLP	4.45	4.4	4.46	4.18	4.62	4.41
+CRPS	7.76	8.78	9.42	8.92	9.66	6.97

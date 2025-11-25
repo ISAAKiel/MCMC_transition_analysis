@@ -1,0 +1,573 @@
+---
+title: "A Fully Bayesian Approach to Adult Skeletal Age Estimation: Multivariate Latent Trait Modeling with Markov Chain Monte Carlo sampling"
+subtitle: "Supplement 2"
+author:
+- "Nils Müller-Scheeßel^[Institute for Prehistoric and Protohistoric Archaeology - Kiel University nils.mueller-scheessel@ufg.uni-kiel.de]"
+- "Katharina Fuchs^[Institute for Prehistoric and Protohistoric Archaeology - Kiel University, k.fuchs@ufg.uni-kiel.de]"
+- "Christoph Rinne^[Institute for Prehistoric and Protohistoric Archaeology - Kiel University, crinne@ufg.uni-kiel.de]"
+date: "`r format(Sys.time(), '%d. %B %Y')`"
+output:
+  pdf_document:
+    toc: yes
+    toc_depth: 3
+    number_sections: true
+    extra_dependencies: ["float"]
+    pandoc_args: ["--variable", "footnote=numbered"]
+license: "CC-BY 4.0"
+header-includes: null
+papersize: a4
+urlcolor: blue
+link-citations: yes
+linkcolor: blue
+bibliography: References.bib
+csl: apa-6th-edition.csl
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, fig.align="center")
+```
+
+\newpage
+# Prerequisites {-}
+
+The calculations were made in R using RStudio. The structure of the code is essentially based on the structure of the text. The backbone of the raw code is the file '1_start.R', it uses the function ```source()``` to reference specific parts of the calculation.  
+
+The PDF is generated from the Markdown document ‘1_start.Rmd’, which is essentially derived from ‘1_start.R’. It is used to facilitate reproducibility and to provide additional information that is not printed in the text, e.g. tables (supplementary data). 
+
+- Depending on the hardware, the subsequent code can run for several hours or even a few days.
+- The variable ```runNewMCMC``` can be set TRUE or FALSE to avoid this (s.b.).
+- Install "Just Another Gibbs Sampler" [JAGS: @ref_103719] if you want to run the Bayesian analyses anew. 
+- Version 4.3 - as used here - can be downloaded in pre-compiled form for a number of OS here: https://sourceforge.net/projects/mcmc-jags/ . 
+- The manual can be found here: https://people.stat.sc.edu/hansont/stat740/jags_user_manual.pdf
+
+Install required packages and set some options. 
+
+```{r load needed packages, echo=TRUE}
+require(pacman) || install.packages("pacman")
+pacman::p_load(coda, dplyr, flexsurv, ggplot2, ggpubr, kableExtra, MASS, Metrics, 
+               nimble, parallel, rjags, runjags, scoringRules, tidyr)
+```
+
+```{r prerequisites and project specific functions, echo=TRUE}
+options(dplyr.summarise.inform = FALSE)
+source("./functions/bayes_helper.R")
+source("./2_process_data.R")
+source("./functions/bay_ta_jags.R")
+source("./functions/bay_ta_nimble_norm.R")
+source("./functions/bay_ta_nimble_mnorm.R")
+source("./functions/bay_ta_nimble.R")
+source("./functions/gompertz_nimble.R")
+```
+
+**Important note!**
+
+Set ```runNewMCMC=TRUE``` to run new MCMC analyses. The preset ```runNewMCMC=!TRUE``` 
+(NOT TRUE) uses the MCMC chains from the last calculation. Because all MCMC processes are seeded, they should give the same results every time they are run. By using previously saved chains, all processes (i.e., knit) are much faster. As already mentioned, **re-execution of the MCMC code can take several hours or even days**. 
+
+```{r set re-run MCMC default false, echo=TRUE}
+runNewMCMC = !TRUE
+```
+
+In addition, we save the preprocessed files in a specific folder:
+
+- ./preprocessed_files/
+- ./images/
+
+```{r save dir for data}
+saveFileDir = "preprocessed_files"
+dir.create(file.path(".", saveFileDir), showWarnings = FALSE )
+```
+
+
+\newpage
+# Allmales
+
+Supplementary information for the Allmales dataset [@ref_106137].
+
+```{r dataprocessing allmales dataset, echo=TRUE}
+source("./3a_allmales_200.R") # can take 1 - 5 minute(s)
+source("./3b_allmales_100.R") # can take 1 - 3 minute(s)
+source("./3c_allmales_50.R") # can take a minute
+source("./3d_allmales_25.R") # can take a minute
+source("./3e_allmales_10.R") # can take a minute
+source("./3f_allmales_200_old_age.R") # can 1 - 5 a minute(s)
+source("./3g_allmales_SB_binomial.R")
+```
+
+We calculated the MCMC statistics for different sample sizes (s. main text Table 1). The subsequent tables provide additional diagnostic data of the calculation.
+
+## Diagnostic data
+
+### Summarized diagnostic data 
+
+Summarized diagnostic data (e.g. PSRF) for the Allmales dataset samples.
+
+```{r tab. 1 PSRF and ESS}
+rbind(bay.ta.diagnostics(allmales_sample_200_res_diag),
+      bay.ta.diagnostics(allmales_sample_100_res_diag),
+      bay.ta.diagnostics(allmales_sample_50_res_diag),
+      bay.ta.diagnostics(allmales_sample_25_res_diag),
+      bay.ta.diagnostics(allmales_sample_10_res_diag),
+      bay.ta.diagnostics(allmales_sample_200_old_age_res_diag)
+      ) %>%
+  round(.,3) %>%
+  as.data.frame %>%
+  `row.names<-`(c("sample 200", "sample 100", "sample 50", "sample 25", "sample 10", 
+                  "lower mortality")) %>%
+  knitr::kable (., caption = "Allmales dataset samples summarized diagnostics.") %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position"))
+```
+
+
+### Allmales n = 200
+
+```{r tab. 2 allmales_sample_200 diagnostic data, results='asis'}
+kable (allmales_sample_200_res_diag,
+       caption = "MCMC basic diagnostics Allmales sample size n = 200.",
+      format = "latex", longtable = TRUE, booktabs = TRUE) %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position")) %>%
+  kableExtra::landscape(., margin = "15mm")
+```
+
+### Allmales n = 100
+
+```{r tab. 3 allmales_sample_100 diagnostic data, results='asis'}
+knitr::kable (allmales_sample_100_res_diag, 
+              caption = "MCMC basic diagnostics Allmales sample size n = 100.",
+      format = "latex", longtable = TRUE, booktabs = TRUE) %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position")) %>%
+  kableExtra::landscape(., margin = "15mm")
+```
+
+### Allmales n = 50
+
+```{r tab. 4 allmales_sample_50 diagnostic data, results='asis'}
+knitr::kable (allmales_sample_50_res_diag, 
+              caption = "MCMC basic diagnostics Allmales  sample size n = 50.",
+      format = "latex", longtable = TRUE, booktabs = TRUE) %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position")) %>%
+  kableExtra::landscape(., margin = "15mm")
+```
+
+### Allmales n = 25
+
+```{r tab. 5 allmales_sample_25 diagnostic data, results='asis'}
+knitr::kable (allmales_sample_25_res_diag, 
+              caption = "MCMC basic diagnostics Allmales  sample size n = 25.",
+      format = "latex", longtable = TRUE, booktabs = TRUE) %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position")) %>%
+  kableExtra::landscape(., margin = "15mm")
+```
+
+### Allmales n = 10
+
+```{r tab. 6 allmales_sample_10 diagnostic data}
+knitr::kable (allmales_sample_10_res_diag, 
+              caption = "MCMC basic diagnostics Allmales  sample size n = 10.") %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position")) %>%
+  kableExtra::landscape(., margin = "15mm")
+```
+
+### Allmales n = 200 with lower mortality (Gompertz $\beta$ = 0.05)
+
+```{r tab. 7 allmales_sample_200_old_age diagnostic data, results='asis'}
+knitr::kable (allmales_sample_200_old_age_res_diag, 
+      caption = "MCMC basic diagnostics Allmales  lower mortality, sample size n = 200.",
+      format = "latex", longtable = TRUE, booktabs = TRUE) %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position")) %>%
+  kableExtra::landscape(., margin = "15mm")
+```
+
+## Exact Binomial Tests 
+
+Exact binomial tests for ranges between 10% and 95% for the Allmales dataset samples.
+
+### Allmales n = 200
+
+```{r tab. 8}
+knitr::kable(allmales_sample_200_binom_test, booktabs = TRUE,
+             caption = "Exact binomial test for Allmales (n = 200).") %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position"))
+```
+
+### Allmales n = 100
+
+```{r tab. 9}
+knitr::kable(allmales_sample_100_binom_test, booktabs = TRUE,
+             caption = "Exact binomial test for Allmales (n = 100).") %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position"))
+```
+
+### Allmales n = 50
+
+```{r tab. 10}
+knitr::kable(allmales_sample_50_binom_test, booktabs = TRUE,
+             caption = "Exact binomial test for Allmales (n = 50).") %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position"))
+```
+
+### Allmales n = 25
+
+```{r tab. 11}
+knitr::kable(allmales_sample_25_binom_test, booktabs = TRUE,
+             caption = "Exact binomial test for Allmales (n = 25).") %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position"))
+```
+
+### Allmales n = 10
+
+```{r tab. 12}
+knitr::kable(allmales_sample_10_binom_test, booktabs = TRUE,
+             caption = "Exact binomial test for Allmales (n = 10).") %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position"))
+```
+
+### Allmales n = 200 with lower mortality (Gompertz $\beta$ = 0.05)
+
+```{r tab. 13}
+knitr::kable(allmales_200_old_age_binom_test, booktabs = TRUE,
+             caption = "Exact binomial test for Allmales with lower mortality (n = 200).") %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position"))
+```
+
+### Suchey-Brooks method
+
+Exact binomial tests for Suchey-Brooks method with original [@ref_68140] and Bayesian age ranges [@ref_40765]. "High mortality" refers to the Allmales data-set (n = 200) and "low mortality" to that with Gompertz $\beta$ = 0.05.
+
+```{r tab. 14}
+knitr::kable(allmales_sb,
+             caption = "Exact binomial test for two Allmales data-sets with the Suchey-Brooks method and with original and Bayesian age ranges.") %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position"))
+```
+
+
+## Arithmetic mean as point estimate of age-at-death
+
+For comparison, we calculated the Goodness-of-fit for the Allmales samples "n = 200" and "lower mortality" with the arithmetic mean as point estimate of age-at-death instead of the mode.
+
+### Allmales n = 200
+
+```{r tab. 15}
+knitr::kable(estimate_quality_allmales_200_mean, 
+             caption = "Goodness-of-fit measures for the Allmale data-set (n = 200), with the arithmetic mean as point estimate.") %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position"))
+```
+
+The corresponding image for the calculation based on the mean for comparison with Figure 3 in the main text. 
+
+```{r fig. 1, fig.pos='H', warning=FALSE, out.height='40%', fig.cap = "Estimation of age-at-death for data-set 'allmales' (n = 200). Left top – comparison between known age-at-death and the estimated 95%-HDIs, coloured green if the true age lies within the range and red if not; top right – density of known age-at-death and Gompertz function with estimated parameters; bottom left – known age-at-death vs. arithmetic mean of estimated age-at-death, the dotted line marks complete equivalence, regression line in blue; bottom right – known age-at-death vs. residuals (known age-at-death minus arithmetic mean of estimated age-at-death), the dotted line marks complete equivalence, regression line in blue."}
+allmale_plot_200_mean <- bay.ta.plot(allmales_sample_200_res_diag, # for Suppl.
+                                known_age = allmale_sample_200$age,
+                                mean_choice = "Mean")
+ggsave(
+  filename = "Figure_S1_allmales_mean.pdf",
+  width = 12, height = 8,
+  plot = allmale_plot_200_mean,
+  device = cairo_pdf,
+  path = "images"
+)
+knitr::include_graphics("images/Figure_S1_allmales_mean.pdf")
+```
+
+### Allmales n = 200 with lower mortality (Gompertz $\beta$ = 0.05)
+
+```{r tab. 16}
+knitr::kable(estimate_quality_allmales_200_old_age_mean,
+             caption = "Goodness-of-fit measures for the Allmale data-set with lower mortality (n = 200), with the arithmetic mean as point estimate.") %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position"))
+```
+
+For comparison with Figure 4 in the main text the Allmales dataset with lower mortality and arithmetic mean instead of mode.
+
+```{r fig. 2, fig.pos='H', warning=FALSE, out.height='40%', fig.cap = "Estimation of age-at-death for data-set 'allmales' (n = 200). Left top – comparison between known age-at-death and the estimated 95%-HDIs, coloured green if the true age lies within the range and red if not; top right – density of known age-at-death and Gompertz function with estimated parameters; bottom left – known age-at-death vs. arithmetic mean of estimated age-at-death, the dotted line marks complete equivalence, regression line in blue; bottom right – known age-at-death vs. residuals (known age-at-death minus arithmetic mean of estimated age-at-death), the dotted line marks complete equivalence, regression line in blue."}
+allmale_plot_200_old_age_mean <-
+  bay.ta.plot(allmales_sample_200_old_age_res_diag, # for Suppl.
+              known_age = allmale_sample_200_old_age$age,
+              mean_choice = "Mean")
+ggsave(
+  filename = "Figure_S2_allmales_old_age_mean.pdf",
+  width = 12, height = 8,
+  plot = allmale_plot_200_old_age_mean,
+  device = cairo_pdf,
+  path = "images"
+)
+knitr::include_graphics("images/Figure_S2_allmales_old_age_mean.pdf")
+```
+
+\newpage
+# CAMSAD
+
+Supplementary information for the CAMSAD dataset [@ref_282778].
+
+```{r}
+source("./4a_CAMSAD_64.R") # can take a minute
+source("./4b_CAMSAD_05.R") # can take a minute
+source("./4c_CAMSAD_10.R") # can take a minute
+source("./4d_CAMSAD_15.R") # can take a minute
+source("./4e_CAMSAD_25.R") # can take a minute
+source("./4f_CAMSAD_40.R") # can take a minute
+```
+
+## Diagnostic data
+
+### Summarized diagnostic data 
+
+Summarized diagnostic data of the MCMC statistics.
+
+```{r tab. 17}
+rbind(
+      bay.ta.diagnostics(camsad05_res_diag),
+      bay.ta.diagnostics(camsad10_res_diag),
+      bay.ta.diagnostics(camsad15_res_diag),
+      bay.ta.diagnostics(camsad25_res_diag),
+      bay.ta.diagnostics(camsad40_res_diag),
+      bay.ta.diagnostics(camsad_res_diag)
+) %>%
+  t(.) %>%
+  round(.,3) %>%
+  as.data.frame %>%
+  setNames(., c("5 traits", "10 traits", "15 traits",
+                "25 traits", "40 traits", "64 traits")) %>%
+  knitr::kable(., caption = "CAMSAD dataset, diagnostic data.") %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position"))
+```
+
+### 5 traits
+
+```{r tab. 18}
+knitr::kable(camsad05_res_diag,
+             caption = "MCMC diagnostic data for CAMSAD dataset (n traits = 5).",
+             format = "latex", longtable = TRUE, booktabs = TRUE) %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position")) %>%
+  kableExtra::landscape(., margin = "15mm")
+```
+
+### 10 traits
+
+```{r tab. 19}
+knitr::kable(camsad10_res_diag,
+             caption = "MCMC diagnostic data for CAMSAD dataset (n traits = 10).",
+             format = "latex", longtable = TRUE, booktabs = TRUE) %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position")) %>%
+  kableExtra::landscape(., margin = "15mm")
+```
+
+### 15 traits
+
+```{r tab. 20}
+knitr::kable(camsad15_res_diag,
+             caption = "MCMC diagnostic data for CAMSAD dataset (n traits = 15).",
+             format = "latex", longtable = TRUE, booktabs = TRUE) %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position")) %>%
+  kableExtra::landscape(., margin = "15mm")
+```
+
+### 25 traits
+
+```{r tab. 21}
+knitr::kable(camsad25_res_diag,
+             caption = "MCMC diagnostic data for CAMSAD dataset (n traits = 25).",
+             format = "latex", longtable = TRUE, booktabs = TRUE) %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position")) %>%
+  kableExtra::landscape(., margin = "15mm")
+```
+
+### 40 traits
+
+```{r tab. 22}
+knitr::kable(camsad05_res_diag,
+             caption = "MCMC diagnostic data for CAMSAD dataset (n traits = 40).",
+             format = "latex", longtable = TRUE, booktabs = TRUE) %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position")) %>%
+  kableExtra::landscape(., margin = "15mm")
+```
+
+### 64 traits
+
+```{r tab. 23}
+knitr::kable(camsad_res_diag,
+             caption = "MCMC diagnostic data for CAMSAD dataset (n traits = 64).",
+             format = "latex", longtable = TRUE, booktabs = TRUE) %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position")) %>%
+  kableExtra::landscape(., margin = "15mm")
+```
+
+## Exact Binomial Test
+
+```{r tab. 24}
+knitr::kable (camsad64_cal_binom_test,
+             caption = "Exact binomial test for CAMSAD dataset (n traits = 64) with calibrated age-at-death estimate.") %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position"))
+```
+
+
+\newpage
+# Spitalfields
+
+Supplementary information for the Spitalfields dataset [@ref_209084].
+
+```{r}
+source("./5a_spitalfields.R") # can take a minute
+source("./5b_spitalfields_miss_1.R") # can take a minute
+source("./5c_spitalfields_miss_2.R") # can take a minute
+source("./5d_spitalfields_miss_3.R") # can take a minute
+source("./5e_spitalfields_miss_4.R") # can take a minute
+```
+
+## Diagnostic data
+
+### Summarized diagnostic data
+
+```{r tab. 25}
+rbind(bay.ta.diagnostics(spitalfields_res_diag),
+      bay.ta.diagnostics(spitalfields_miss_1_res_diag),
+      bay.ta.diagnostics(spitalfields_miss_2_res_diag),
+      bay.ta.diagnostics(spitalfields_miss_3_res_diag),
+      bay.ta.diagnostics(spitalfields_miss_4_res_diag)
+) %>%
+  t(.) %>%
+  round(.,3) %>%
+  as.data.frame %>%
+  setNames(., c("full set", "20% missing", "30% missing",
+                "40% missing",
+                "50% missing")) %>%
+  knitr::kable (., caption = "Spitalfields dataset summarized diagnostics.") %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position"))
+```
+
+### Full set
+
+```{r tab. 26}
+knitr::kable(spitalfields_res_diag,
+             caption = "MCMC diagnostic data Spitalfields dataset.",
+             format = "latex", longtable = TRUE, booktabs = TRUE) %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position")) %>%
+  kableExtra::landscape(., margin = "15mm")
+```
+
+### 20% missing
+
+```{r tab. 27}
+knitr::kable(spitalfields_miss_1_res_diag,
+             caption = "MCMC diagnostic data Spitalfields dataset (20 \\% missing).",
+             format = "latex", longtable = TRUE, booktabs = TRUE) %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position")) %>%
+  kableExtra::landscape(., margin = "15mm")
+```
+
+### 30% missing
+
+```{r tab. 28}
+knitr::kable(spitalfields_miss_2_res_diag,
+             caption = "MCMC diagnostic data Spitalfields dataset (30 \\% missing).",
+             format = "latex", longtable = TRUE, booktabs = TRUE) %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position")) %>%
+  kableExtra::landscape(., margin = "15mm")
+```
+
+### 40% missing
+
+```{r tab. 29}
+knitr::kable(spitalfields_miss_3_res_diag,
+             caption = "MCMC diagnostic data Spitalfields dataset (40 \\% missing).",
+             format = "latex", longtable = TRUE, booktabs = TRUE) %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position")) %>%
+  kableExtra::landscape(., margin = "15mm")
+```
+
+### 50% missing
+
+```{r tab. 30}
+knitr::kable(spitalfields_miss_4_res_diag,
+             caption = "MCMC diagnostic data Spitalfields dataset (50 \\% missing).",
+             format = "latex", longtable = TRUE, booktabs = TRUE) %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position")) %>%
+  kableExtra::landscape(., margin = "15mm")
+```
+
+
+## Arithmetic mean as point estimate of age-at-death
+
+```{r tab. 31}
+knitr::kable(spitalfields_estimate_quality_mean, 
+             caption = "Spitalfields. Goodness-of-fit measures for the whole data-set, mit arithmetic mean as point estimate.") %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position"))
+```
+
+For comparison with Figure 7 in the main text: Estimation of age-at-death with arithmetic mean as point estimate for the data-set Spitalfields with the multivariate normal model.
+
+```{r fig. 3, fig.pos='H', warning=FALSE, out.height='40%', fig.cap = "Estimation of age-at-death for data-set Spitalfields with the multivariate normal model. Left top – comparison between known age-at-death and the estimated 95%-HDIs, coloured green if the true age lies within the range and red if not; top right – density of known age-at-death and Gompertz function with estimated parameters; bottom left – known age-at-death vs. arithmetic mean of estimated age-at-death, the dotted line marks complete equivalence, regression line in blue; bottom right – known age-at-death vs. residuals (known age-at-death minus arithmetic mean of estimated age-at-death), the dotted line marks complete equivalence, regression line in blue."}
+spitalfields_plot_mean <- bay.ta.plot(spitalfields_res_diag,
+                                known_age = spitalfields$Age,
+                                mean_choice = "Mean")
+ggsave(
+  filename = "Figure_S3_Spitalfields_mean.pdf",
+  width = 12, height = 8,
+  plot = spitalfields_plot_mean,
+  device = cairo_pdf,
+  path = "images"
+)
+knitr::include_graphics("images/Figure_S3_Spitalfields_mean.pdf")
+```
+
+## Counts per trait and level with missing data
+
+Tables for the count per trait and level of the Spitalfields dataset, calculated with an increasing number of missing data. Traits AP, MA and MI only have three levels each, therefore, the last two columns are "NA" for them. For the samples with missing data, the last column "NA" specifies the number of missing entries per trait.
+
+```{r tab. 32}
+knitr::kable (spitalfields_levels, booktabs = TRUE, 
+              caption = "Spitalfields. Count per trait and level for complete data-set.") %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position"))
+```
+
+```{r tab. 33}
+knitr::kable (spitalfields_miss_20_levels, booktabs = TRUE,
+              caption = "Spitalfields. Count per trait and level for 20 \\% missing data.") %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position"))
+```
+
+```{r tab. 34}
+knitr::kable (spitalfields_miss_30_levels, booktabs = TRUE,
+              caption = "Spitalfields. Count per trait and level for 30 \\% missing data.") %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position"))
+```
+
+```{r tab. 35}
+knitr::kable (spitalfields_miss_40_levels, booktabs = TRUE,
+              caption = "Spitalfields. Count per trait and level for 40 \\% missing data.") %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position"))
+```
+
+```{r tab. 36}
+knitr::kable (spitalfields_miss_50_levels, booktabs = TRUE,
+              caption = "Spitalfields. Count per trait and level for 50 \\% missing data.") %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position"))
+```
+
+## Exact Binomial Tests
+
+```{r tab. 37}
+knitr::kable(spitalfields_miss_1_binom_test, booktabs = TRUE,
+             caption = "Exact binomial test for Spitalfields (20 \\% missing).") %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position"))
+```
+
+```{r tab. 38}
+knitr::kable(spitalfields_miss_2_binom_test, booktabs = TRUE,
+             caption = "Exact binomial test for Spitalfields (30 \\% missing).") %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position"))
+```
+
+```{r tab. 39}
+knitr::kable(spitalfields_miss_3_binom_test, booktabs = TRUE,
+             caption = "Exact binomial test for Spitalfields (40 \\% missing).") %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position"))
+```
+
+```{r tab. 40}
+knitr::kable(spitalfields_miss_4_binom_test, booktabs = TRUE,
+             caption = "Exact binomial test for Spitalfields (50 \\% missing).") %>%
+  kableExtra::kable_styling(latex_options = c("HOLD_position"))
+```
+\newpage
+# References
