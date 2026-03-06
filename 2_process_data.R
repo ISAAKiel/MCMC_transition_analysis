@@ -2,7 +2,7 @@
 
 # read-in data from Konigsberg et al. 2008 from Konigsberg's website
 
-allmales_page <- read_html("http://faculty.las.illinois.edu/lylek/JFS08/JFS08.htm")
+allmales_page <- rvest::read_html("http://faculty.las.illinois.edu/lylek/JFS08/JFS08.htm")
 allmales_full_text <- rvest::html_text(allmales_page)
 pattern <- "(?s)# Start marking here(.*?)# End marking here"
 allmales_extracted <- stringr::str_match(allmales_full_text, pattern)[,2]
